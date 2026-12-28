@@ -38,6 +38,7 @@ button,input,select,textarea{font:inherit;color:var(--text)}
 .row .t{font:400 16px/1.3 'Fraunces',serif}
 .row.done .t{color:var(--text3)}
 .spine{align-self:stretch;width:3px;border-radius:3px;flex:none}
+.tick:disabled{cursor:default}
 .tick{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line2);background:none;cursor:pointer;font-size:14px}
 .done .tick{background:var(--red);border-color:var(--red);color:#1d1310}
 .bar{height:7px;background:var(--s2);border-radius:7px;overflow:hidden;margin:8px 0}
@@ -246,7 +247,7 @@ const DATA=[
 
 const UC={"Vintage":"#C9A45C","Pre-MCU":"#B59BC9","Pre-MCU 2000s":"#CC8A9C","Blade":"#C96A5A","Fox X-Men":"#E0A458","Fox Fantastic Four":"#7FA79A","Fox/FX":"#A99BD0","Sony Spider-Man (Raimi)":"#8AA6C8","Sony Spider-Man (Garfield)":"#7590B5","Sony Spider-Verse":"#B792B8","Sony Spider-Verse (Animated)":"#C595C9","MCU":"#D9775F","MCU Netflix":"#B25A5A","MCU ABC":"#6F9FB0","MCU Freeform":"#8FB39A","MCU Hulu":"#A9C27A","MCU Animated":"#E6B873","Other":"#A89580"};
 const ERA=Object.keys(UC),TIERS=["Essential","Watch Once","Optional","Skip"],TYPES=["Movie","Show","Special","Serial"];
-let W={},EP={},NOTES={},CUSTOM=[];
+let W={},EP={},NOTES={},CUSTOM=[],QUEUE=[];
 const lib={q:'',tier:'All',type:'All',only:'All',sort:'Shelves',open:new Set(),y:0};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -257,9 +258,11 @@ const byYear=a=>[...a].sort((x,y)=>(x.year||9999)-(y.year||9999));
 const seen=m=>W[m.id]?(m.episodes||0):Math.min(EP[m.id]||0,m.episodes||0);
 const going=m=>m.episodes&&EP[m.id]>0&&!W[m.id];
 
-function apply(d){W=d.watched||{};EP=d.episodes||{};NOTES=d.notes||{};CUSTOM=d.custom||[];}
-function dump(){return{watched:W,episodes:EP,notes:NOTES,custom:CUSTOM}}
-function load(){try{apply(JSON.parse(localStorage.getItem(SK))||{})}catch(_){}}
+function preset(){const e=byYear(all().filter(m=>m.tier==='Essential'&&!W[m.id]));return[...e.filter(going),...e.filter(m=>!going(m))].map(m=>m.id)}
+function resetOrder(){if(!confirm('Replace your order with the preset one?'))return;QUEUE=preset();save();render()}
+function apply(d){W=d.watched||{};EP=d.episodes||{};NOTES=d.notes||{};CUSTOM=d.custom||[];QUEUE=Array.isArray(d.queue)?d.queue:preset();}
+function dump(){return{watched:W,episodes:EP,notes:NOTES,custom:CUSTOM,queue:QUEUE}}
+function load(){try{apply(JSON.parse(localStorage.getItem(SK))||{})}catch(_){apply({})}}
 function save(){try{localStorage.setItem(SK,JSON.stringify(dump()))}catch(_){toast('Could not save on this device')}}
 let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),1800)}
 
@@ -295,8 +298,8 @@ function row(m){
 
 function home(){
   const a=all(),cont=byYear(a.filter(going));
-  const queue=byYear(a.filter(m=>m.tier==='Essential'&&!W[m.id]&&m.runtime!=='TBD'));
-  const m=cont[0]||queue[0];
+  const auto=byYear(a.filter(m=>m.tier==='Essential'&&!W[m.id]&&m.runtime!=='TBD'));
+  const own=mine(),m=own[0]||cont[0]||auto[0];
   const h=new Date().getHours();
   const hello=h<5?'Late night':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   let hero='<div class="card hero"><div class="kicker">All caught up</div><span class="t">Every essential is watched.</span></div>';
@@ -304,11 +307,11 @@ function home(){
     <a class="t" href="#t/${m.id}">${esc(m.title)}</a>
     <div class="muted">${m.episodes?'Episode '+n+' of '+m.episodes:esc(m.runtime||m.type)} · ${m.year||''}${m.where?' · '+esc(m.where):''}</div>
     <button class="btn gold" onclick="${m.episodes?`setEp(${m.id},${n})`:`toggle(${m.id})`}">${m.episodes?'Mark episode '+n+' watched':'Mark as watched'}</button></div>`}
-  const rest=cont.filter(x=>x!==m),next=queue.filter(x=>x!==m&&!going(x)).slice(0,4);
+  const rest=cont.filter(x=>x!==m),next=own.length?own.slice(1,5):auto.filter(x=>x!==m&&!going(x)).slice(0,4);
   return `<div class="kicker">${hello}</div><h1>Your Marvel journal</h1>${hero}
   <a href="#stats" class="card" style="display:block"><b>${count(a)} of ${a.length} watched</b>${bar(pct(a))}<div class="muted">${hours().l} hours to go</div></a>
   ${rest.length?`<h2>Continue watching</h2><div class="scroll">${rest.map(x=>`<a class="card" href="#t/${x.id}"><div>${esc(x.title)}</div>${bar(seen(x)/x.episodes*100)}<div class="muted">${seen(x)}/${x.episodes} eps</div></a>`).join('')}</div>`:''}
-  ${next.length?`<h2>Up next</h2><div class="rows">${next.map(row).join('')}</div>`:''}`;
+  <h2>Up next</h2>${next.length?`<div class="rows">${next.map(row).join('')}</div>`:''}<a class="btn" href="#queue">${own.length?'Edit my order':'Pick my own order'}</a>`;
 }
 
 const chips=(key,opts)=>`<div class="chips">${opts.map(o=>`<button class="chip${lib[key]===o?' on':''}" onclick="lib.${key}='${o}';render()">${o==='All'?'All '+({tier:'tiers',type:'types',only:'titles'}[key]):o}</button>`).join('')}</div>`;
@@ -354,6 +357,33 @@ function listResults(){
     +(a.length?`<div class="rows">${a.map(row).join('')}</div>`:'<div class="card muted">Nothing matches. Try another filter.</div>');
 }
 
+const mine=()=>QUEUE.map(find).filter(m=>m&&!W[m.id]);
+function queueAdd(id){if(!QUEUE.includes(id))QUEUE.push(id);save();render();toast('Added to your order')}
+function queueDrop(id){QUEUE=QUEUE.filter(x=>x!==id);save();render()}
+function queueMove(id,to){
+  const ids=mine().map(m=>m.id),i=ids.indexOf(id);if(i<0||to<0||to>=ids.length)return;
+  ids.splice(i,1);ids.splice(to,0,id);
+  QUEUE=[...ids,...QUEUE.filter(x=>W[x])];save();render();
+}
+let qq='';
+function queue(){
+  const a=mine();
+  return `<h1>My order</h1><div class="muted" style="margin-bottom:12px">The top one is what's next. Watched titles drop off.</div>
+  <button class="btn" onclick="resetOrder()">Reset to preset order</button>
+  <h2>Add titles</h2><input class="field" placeholder="Search titles" value="${esc(qq)}" oninput="qq=this.value;queueResults()"><div id="found"></div>
+  <h2>Up next</h2>
+  ${a.length?`<div class="rows">${a.map((m,i)=>`<div class="row"><b class="kicker">${i+1}</b><a class="body" href="#t/${m.id}"><div class="t">${esc(m.title)}</div><div class="muted">${m.year||''} · ${esc(m.runtime||m.type)}</div></a>
+    <button class="tick" aria-label="Move up" ${i?'':'disabled style="opacity:.3"'} onclick="queueMove(${m.id},${i-1})">↑</button>
+    <button class="tick" aria-label="Move down" ${i<a.length-1?'':'disabled style="opacity:.3"'} onclick="queueMove(${m.id},${i+1})">↓</button>
+    <button class="tick" aria-label="Move to top" ${i?'':'disabled style="opacity:.3"'} onclick="queueMove(${m.id},0)">⤒</button>
+    <button class="tick" aria-label="Remove" onclick="queueDrop(${m.id})">✕</button></div>`).join('')}</div>`:'<div class="card muted">Nothing here yet. Add titles below, or from any title page.</div>'}`;
+}
+function queueResults(){
+  const q=qq.trim().toLowerCase();
+  const a=q?byYear(all().filter(m=>!W[m.id]&&!QUEUE.includes(m.id)&&m.title.toLowerCase().includes(q))):[];
+  $('found').innerHTML=a.length?`<div class="rows">${a.map(m=>`<div class="row"><div class="body"><div class="t">${esc(m.title)}</div><div class="muted">${m.year||''} · ${esc(m.universe)}</div></div><button class="tick" aria-label="Add" onclick="queueAdd(${m.id})">+</button></div>`).join('')}</div>`:q?'<div class="muted">No unwatched titles match.</div>':'';
+}
+
 function titlePage(id){
   const m=find(id);if(!m)return'<h1>Not found</h1><a class="btn" href="#library">Back to library</a>';
   const n=seen(m);
@@ -361,7 +391,8 @@ function titlePage(id){
   <div class="kicker" style="color:${col(m)}">${esc(m.universe)}</div><h1>${esc(m.title)}</h1>
   <div class="card"><div>${[m.year,m.type,m.runtime,m.phase].filter(Boolean).map(esc).join(' · ')}</div>
     <div class="muted">${esc(m.tier)}${m.where?' · Watch on '+esc(m.where):''}</div>
-    <button class="btn ${W[id]?'':'gold'}" onclick="toggle(${id})">${W[id]?'Watched ✓ (tap to undo)':'Mark as watched'}</button></div>
+    <button class="btn ${W[id]?'':'gold'}" onclick="toggle(${id})">${W[id]?'Watched ✓ (tap to undo)':'Mark as watched'}</button>
+    ${W[id]?'':QUEUE.includes(id)?`<button class="btn" onclick="queueDrop(${id})">Remove from my order</button>`:`<button class="btn" onclick="queueAdd(${id})">Add to my order</button>`}</div>
   ${m.episodes?`<h2>Episodes <span class="muted">${n} of ${m.episodes}</span></h2>${bar(n/m.episodes*100)}<div class="dots">${Array.from({length:m.episodes},(_,i)=>`<button class="dot${i<n?' on':''}" onclick="setEp(${id},${i+1})">${i+1}</button>`).join('')}</div>`:''}
   <h2>Notes</h2><textarea class="field" rows="4" placeholder="What did you think?" oninput="note(${id},this.value)">${esc(NOTES[id]||'')}</textarea>
   ${id>=90000?`<a class="btn" href="#edit/${id}">Edit title</a><button class="btn danger" onclick="remove(${id})">Remove title</button>`:''}`;
@@ -401,7 +432,7 @@ function submit(id){
 }
 function remove(id){
   if(!confirm('Remove this title?'))return;
-  CUSTOM=CUSTOM.filter(c=>c.id!==id);delete W[id];delete EP[id];delete NOTES[id];save();location.replace('#library');
+  CUSTOM=CUSTOM.filter(c=>c.id!==id);delete W[id];delete EP[id];delete NOTES[id];QUEUE=QUEUE.filter(x=>x!==id);save();location.replace('#library');
 }
 async function exportData(){
   const f=new File([JSON.stringify(dump(),null,2)],'marvel-watchlist-backup.json',{type:'application/json'});
@@ -415,12 +446,12 @@ $('file').onchange=async e=>{
   e.target.value='';
 };
 
-const ICONS={home:'<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',library:'<path d="M5 4v16M10 4v16M14 5l5 15"/>',stats:'<path d="M5 20v-6M12 20V4M19 20v-10"/>',settings:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
+const ICONS={home:'<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>',queue:'<path d="M7 4v16M7 4L3 8M7 4l4 4M14 8h7M14 13h7M14 18h7"/>',list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',library:'<path d="M5 4v16M10 4v16M14 5l5 15"/>',stats:'<path d="M5 20v-6M12 20V4M19 20v-10"/>',settings:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
 let last='',moves=0,from='library';
 function goBack(){moves?history.back():location.replace('#library')}
 function render(){
   const [page,arg]=(location.hash.slice(1)||'home').split('/');
-  const pages={home,list,library,stats,settings,t:()=>titlePage(+arg),edit:()=>edit(+arg||0)};
+  const pages={home,queue,list,library,stats,settings,t:()=>titlePage(+arg),edit:()=>edit(+arg||0)};
   const same=location.hash===last;if(!same&&last==='#library')lib.y=scrollY;
   if(!same&&last==='#list')flt.y=scrollY;
   const y=scrollY,app=$('app');
@@ -428,6 +459,7 @@ function render(){
   app.innerHTML=(pages[page]||home)();
   if(page==='library')results();
   if(page==='list')listResults();
+  if(page==='queue')queueResults();
   scrollTo(0,same?y:page==='library'?lib.y:page==='list'?flt.y:0);
   last=location.hash;
   if(page==='list'||page==='library')from=page;
