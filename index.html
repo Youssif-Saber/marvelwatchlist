@@ -229,7 +229,7 @@ const DATA=[
   {id:86,title:"Deadpool & Wolverine",year:2024,universe:"MCU",type:"Movie",tier:"Essential",where:"Disney+",phase:"Phase 5",runtime:"2h 8m"},
   {id:87,title:"Agatha All Along",year:2024,universe:"MCU",type:"Show",tier:"Essential",where:"Disney+",phase:"Phase 5",runtime:"~8h",episodes:9},
   {id:89,title:"What If...? (S3)",year:2024,universe:"MCU Animated",type:"Show",tier:"Optional",where:"Disney+",phase:"Phase 5",runtime:"~7h",episodes:9},
-  {id:94,title:"Eyes of Wakanda",year:2024,universe:"MCU Animated",type:"Show",tier:"Watch Once",where:"Disney+",phase:"Phase 5",runtime:"~4h",episodes:4},
+  {id:94,title:"Eyes of Wakanda",year:2025,universe:"MCU Animated",type:"Show",tier:"Watch Once",where:"Disney+",phase:"Phase 5",runtime:"~4h",episodes:4},
   {id:226,title:"Hit-Monkey (S2)",year:2024,universe:"MCU Animated",type:"Show",tier:"Optional",where:"Hulu/Disney+",runtime:"~4h",episodes:10},
   {id:90,title:"Your Friendly Neighborhood Spider-Man (S1)",year:2025,universe:"MCU Animated",type:"Show",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"~5h",episodes:10},
   {id:91,title:"Captain America: Brave New World",year:2025,universe:"MCU",type:"Movie",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"1h 58m"},
@@ -240,8 +240,11 @@ const DATA=[
   {id:227,title:"Wonder Man (S1)",year:2026,universe:"MCU",type:"Show",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"~6h",episodes:8},
   {id:228,title:"Daredevil: Born Again (S2)",year:2026,universe:"MCU",type:"Show",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"~8h",episodes:8},
   {id:229,title:"The Punisher: One Last Kill",year:2026,universe:"MCU",type:"Special",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"51m"},
-  {id:97,title:"Avengers: Doomsday",year:2026,universe:"MCU",type:"Movie",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"TBD"},
-  {id:98,title:"Spider-Man: Brand New Day",year:2026,universe:"MCU",type:"Movie",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"TBD"}
+  {id:97,title:"Avengers: Doomsday",year:2026,universe:"MCU",type:"Movie",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"2h 30m"},
+  {id:98,title:"Spider-Man: Brand New Day",year:2026,universe:"MCU",type:"Movie",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"2h 30m"},
+  {id:230,title:"Marvel Zombies (S1)",year:2025,universe:"MCU Animated",type:"Show",tier:"Watch Once",where:"Disney+",phase:"Phase 6",runtime:"~2h",episodes:4},
+  {id:231,title:"X-Men '97 (S2)",year:2026,universe:"MCU Animated",type:"Show",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"~5h",episodes:9},
+  {id:232,title:"VisionQuest",year:2026,universe:"MCU",type:"Show",tier:"Essential",where:"Disney+",phase:"Phase 6",runtime:"~6h",episodes:8}
 ];
 
 
@@ -258,10 +261,11 @@ const byYear=a=>[...a].sort((x,y)=>(x.year||9999)-(y.year||9999));
 const seen=m=>W[m.id]?(m.episodes||0):Math.min(EP[m.id]||0,m.episodes||0);
 const going=m=>m.episodes&&EP[m.id]>0&&!W[m.id];
 
-function preset(){const e=byYear(all().filter(m=>m.tier==='Essential'&&!W[m.id]));return[...e.filter(going),...e.filter(m=>!going(m))].map(m=>m.id)}
+const NEW=[230,231,232];
+function preset(){const e=byYear(all().filter(m=>m.tier==='Essential'&&!W[m.id]&&!NEW.includes(m.id)));return[...e.filter(going),...e.filter(m=>!going(m))].map(m=>m.id).concat(NEW)}
 function resetOrder(){if(!confirm('Replace your order with the preset one?'))return;QUEUE=preset();save();render()}
-function apply(d){W=d.watched||{};EP=d.episodes||{};NOTES=d.notes||{};CUSTOM=d.custom||[];QUEUE=Array.isArray(d.queue)?d.queue:preset();}
-function dump(){return{watched:W,episodes:EP,notes:NOTES,custom:CUSTOM,queue:QUEUE}}
+function apply(d){W=d.watched||{};EP=d.episodes||{};NOTES=d.notes||{};CUSTOM=d.custom||[];QUEUE=Array.isArray(d.queue)?(d.v>=2?d.queue:[...d.queue,...NEW.filter(i=>!d.queue.includes(i))]):preset();}
+function dump(){return{watched:W,episodes:EP,notes:NOTES,custom:CUSTOM,queue:QUEUE,v:2}}
 function load(){try{apply(JSON.parse(localStorage.getItem(SK))||{})}catch(_){apply({})}}
 function save(){try{localStorage.setItem(SK,JSON.stringify(dump()))}catch(_){toast('Could not save on this device')}}
 let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),1800)}
